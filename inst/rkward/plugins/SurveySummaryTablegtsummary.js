@@ -160,7 +160,7 @@ function printout(is_preview){
 
     echo("rk.header(\"Survey Summary Table (gtsummary::tbl_svysummary)\", level=3);\n");
     echo("print(svy_gtsummary_result);\n");
-    if(getValue("sav_svy_result")){
+    if(getValue("sav_svy_result.active")){
       echo("rk.print(paste(\"Object svy_gtsummary_result saved.\"))\n");
     }
 

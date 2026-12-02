@@ -38,7 +38,7 @@ function calculate(is_preview){
     var indep_names = indeps_raw.map(function(item) { return getColumnName(item); });
     var formula = "`" + dep + "` ~ `" + indep_names.join("` + `") + "`";
 
-    echo("require(gtsummary)\n\n");
+    echo("gtsummary::reset_gtsummary_theme()\n");
 
     var journal = getValue("drp_journal");
     var compact = getValue("cbox_compact");
@@ -63,7 +63,19 @@ function calculate(is_preview){
     // ---> INYECCIÓN: Construir pipeline de tbl_regression como variable JS <---
     var reg_pipeline = "gtsummary::tbl_regression(" + exp_arg + ")";
     if(getValue("cbox_glm_global_p") == "TRUE"){ reg_pipeline += " %>%\n      gtsummary::add_global_p()"; }
-    if(getValue("cbox_glm_glance") == "TRUE"){ reg_pipeline += " %>%\n      gtsummary::add_glance_table()"; }
+    if(getValue("cbox_glm_glance") == "TRUE"){
+        reg_pipeline += " %>%\n      gtsummary::add_glance_table(\n";
+        reg_pipeline += "        glance_fun = function(x) {\n";
+        reg_pipeline += "          gl <- broom::glance(x)\n";
+        reg_pipeline += "          if(x$family$family == \"gaussian\") {\n";
+        reg_pipeline += "            gl$r.squared <- 1 - (x$deviance / x$null.deviance)\n";
+        reg_pipeline += "          } else if (x$family$family %in% c(\"binomial\", \"poisson\")) {\n";
+        reg_pipeline += "            gl$pseudo.r.squared <- 1 - (x$deviance / x$null.deviance)\n";
+        reg_pipeline += "          }\n";
+        reg_pipeline += "          gl[, intersect(c(\"r.squared\", \"pseudo.r.squared\", \"AIC\", \"nobs\", \"df.residual\"), names(gl)), drop = FALSE]\n";
+        reg_pipeline += "        }\n";
+        reg_pipeline += "      )";
+    }
 
     var conversion_suffix = "";
     if(convert_save == "gt") conversion_suffix = " %>%\n  gtsummary::as_gt()";
@@ -76,6 +88,7 @@ function calculate(is_preview){
     if (is_split && split_var_raw != "") {
         var split_var = getColumnName(split_var_raw);
         echo("# 1. Fit models by group and create stratified table\n");
+        echo("std_model <- NULL\n");
         echo("std_reg_table <- " + df_object + " %>%\n");
         echo("  gtsummary::tbl_strata(\n");
         echo("    strata = " + split_var + ",\n");
@@ -97,6 +110,7 @@ function printout(is_preview){
 
     echo("rk.header(\"Standard Regression Table (glm & tbl_regression)\", level=3);\n");
     echo("print(std_reg_table);\n");
+    echo("gtsummary::reset_gtsummary_theme()\n");
 
     if(getValue("sav_glm_model.active") || getValue("sav_glm_table.active")) { echo("rk.print(\"<hr>\")\n"); }
     if(getValue("sav_glm_model.active") && getValue("cbox_glm_split") != "1"){

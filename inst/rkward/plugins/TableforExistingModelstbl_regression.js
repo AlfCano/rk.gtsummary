@@ -17,7 +17,7 @@ function calculate(is_preview){
     var model = getValue("var_gen_model");
     if(!model) return;
 
-    echo("require(gtsummary)\n\n");
+    echo("gtsummary::reset_gtsummary_theme()\n");
 
     // Reutilizamos la lógica de temas, idiomas y formatos
     var journal = getValue("drp_journal");
@@ -57,7 +57,7 @@ function calculate(is_preview){
         echo("          try(gl$pseudo.r.squared <- survey::psrsq(x), silent = TRUE)\n");
         echo("        }\n");
         echo("      }\n");
-        echo("      gl\n");
+        echo("      gl[, intersect(c(\"r.squared\", \"pseudo.r.squared\", \"AIC\", \"nobs\", \"df.residual\"), names(gl)), drop = FALSE]\n");
         echo("    }\n");
         echo("  )");
     }
@@ -78,6 +78,7 @@ function printout(is_preview){
 
     echo("rk.header(\"Summary Table for Existing Model (tbl_regression)\", level=3);\n");
     echo("print(model_table);\n");
+    echo("gtsummary::reset_gtsummary_theme()\n");
 
     if(getValue("sav_gen_table.active")){
        echo("rk.print(\"<hr>\")\n");

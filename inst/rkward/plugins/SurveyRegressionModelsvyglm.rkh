@@ -23,6 +23,8 @@
 		</setting>
 		<setting id="drp_reg_family">
 		</setting>
+		<setting id="cbox_reg_lonely_psu">
+		</setting>
 		<setting id="cbox_reg_split">
 		</setting>
 		<caption id="frm_reg_split" />

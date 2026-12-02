@@ -33,7 +33,7 @@
 				<tabbook>
 					<tab label="Model Configuration" id="tab_MdlCnfgr">
 						<column id="clm_vSDVYIVXMF">
-							<varslot id="var_reg_svy_data" label="Survey object" source="slc_reg_svy" required="true" />
+							<varslot id="var_reg_svy_data" label="Survey object" source="slc_reg_svy" classes="survey.design svyrep.design" required="true" />
 							<varslot id="var_reg_dep" label="Dependent Variable (Y)" source="slc_reg_svy" required="true" />
 							<varslot id="var_reg_indep" label="Independent Variables (X)" source="slc_reg_svy" required="true" multi="true" />
 							<dropdown id="drp_reg_family" label="Model Family">
@@ -41,6 +41,7 @@
 								<option label="Quasi-binomial (Logistic Reg. / Odds Ratios)" value="quasibinomial()" />
 								<option label="Quasi-poisson (Count Data)" value="quasipoisson()" />
 							</dropdown>
+							<checkbox id="cbox_reg_lonely_psu" label="Adjust for lonely PSUs (survey.lonely.psu = 'adjust')" value="1" checked="true" />
 							<checkbox id="cbox_reg_split" label="Run model by groups (Split Analysis / Stratify)" value="1" />
 							<frame id="frm_reg_split">
 								<varslot id="var_reg_strata" label="Stratification Variable" source="slc_reg_svy" />

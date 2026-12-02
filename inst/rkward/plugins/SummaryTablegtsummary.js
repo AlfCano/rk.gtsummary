@@ -154,7 +154,7 @@ function printout(is_preview){
 
     echo("rk.header(\"Summary Table (gtsummary::tbl_summary)\", level=3);\n");
     echo("print(gtsummary_result);\n");
-    if(getValue("sav_tbl_summary_result")){
+    if(getValue("sav_tbl_summary_result.active")){
       echo("rk.print(paste(\"Object gtsummary_result saved.\"))\n");
     }
 

@@ -5,7 +5,7 @@ local({
 
   # --- GLOBAL SETTINGS ---
   plugin_name <- "rk.gtsummary"
-  plugin_version <- "0.2.1"
+  plugin_version <- "0.2.2"
 
   # =========================================================================================
   # PACKAGE DEFINITION (GLOBAL METADATA)
@@ -320,7 +320,7 @@ local({
   js_tbl_summary_printout <- '
     echo("rk.header(\\"Summary Table (gtsummary::tbl_summary)\\", level=3);\\n");
     echo("print(gtsummary_result);\\n");
-    if(getValue("sav_tbl_summary_result")){
+    if(getValue("sav_tbl_summary_result.active")){
       echo("rk.print(paste(\\"Object gtsummary_result saved.\\"))\\n");
     }
 '
@@ -328,8 +328,9 @@ local({
   # COMPONENT 2 DEFINITION: tbl_svysummary
   # =========================================================================================
   svy_selector <- rk.XML.varselector(id.name = "slc_svy_source", label = "Survey design objects")
-  attr(svy_selector, "classes") <- "survey.design"
-  svy_data_slot <- rk.XML.varslot(id.name = "var_svy_data", label = "Survey object to summarize", source = "slc_svy_source", required = TRUE)
+
+  svy_data_slot <- rk.XML.varslot(id.name = "var_svy_data", label = "Survey object to summarize", source = "slc_svy_source", required = TRUE, classes = c("survey.design", "svyrep.design"))
+
   svy_include_slot <- rk.XML.varslot(id.name = "var_svy_include", label = "Variables to include", source = "slc_svy_source", multi = TRUE)
   attr(svy_include_slot, "source_property") <- "variables"
   svy_strata_slot <- rk.XML.varslot(id.name = "var_svy_strata", label = "Outer stratification (strata)", source = "slc_svy_source")
@@ -507,7 +508,7 @@ local({
   js_svy_printout <- '
     echo("rk.header(\\"Survey Summary Table (gtsummary::tbl_svysummary)\\", level=3);\\n");
     echo("print(svy_gtsummary_result);\\n");
-    if(getValue("sav_svy_result")){
+    if(getValue("sav_svy_result.active")){
       echo("rk.print(paste(\\"Object svy_gtsummary_result saved.\\"))\\n");
     }
 '
@@ -523,9 +524,9 @@ local({
   # COMPONENT 3 DEFINITION: tbl_regression (for svyglm)
   # =========================================================================================
   reg_svy_selector <- rk.XML.varselector(id.name = "slc_reg_svy", label = "Survey design objects")
-  attr(reg_svy_selector, "classes") <- "survey.design"
 
-  reg_svy_data <- rk.XML.varslot(id.name = "var_reg_svy_data", label = "Survey object", source = "slc_reg_svy", required = TRUE)
+  reg_svy_data <- rk.XML.varslot(id.name = "var_reg_svy_data", label = "Survey object", source = "slc_reg_svy", required = TRUE, classes = c("survey.design", "svyrep.design"))
+
   reg_dep <- rk.XML.varslot(id.name = "var_reg_dep", label = "Dependent Variable (Y)", source = "slc_reg_svy", required = TRUE)
   attr(reg_dep, "source_property") <- "variables"
 
@@ -537,6 +538,8 @@ local({
     "Quasi-binomial (Logistic Reg. / Odds Ratios)" = list(val = "quasibinomial()"),
     "Quasi-poisson (Count Data)" = list(val = "quasipoisson()")
   ))
+
+  reg_lonely_psu <- rk.XML.cbox(id.name = "cbox_reg_lonely_psu", label = "Adjust for lonely PSUs (survey.lonely.psu = 'adjust')", value = "1", chk = TRUE)
 
   reg_exp <- rk.XML.cbox(id.name = "cbox_reg_exp", label = "Exponentiate coefficients (e.g., for Odds Ratios)", value = "TRUE", chk = FALSE)
   reg_glance <- rk.XML.cbox(id.name = "cbox_reg_glance", label = "Add model fit statistics at bottom (N, AIC, R² / Pseudo-R²)", value = "TRUE", chk = TRUE)
@@ -553,8 +556,8 @@ local({
 
   reg_tabbook <- rk.XML.tabbook(tabs = list(
     "Model Configuration" = rk.XML.col(
-      reg_svy_data, reg_dep, reg_indep, reg_family, reg_split_cbox, reg_split_frame, rk.XML.stretch()
-    ),
+  reg_svy_data, reg_dep, reg_indep, reg_family, reg_lonely_psu, reg_split_cbox, reg_split_frame, rk.XML.stretch()
+),
     "Table Options" = rk.XML.col(
       reg_exp, reg_glance, reg_global_p, rk.XML.stretch()
     ),
@@ -597,6 +600,12 @@ local({
 
     if(!svy_object || !dep_raw || indeps_raw.length === 0) return;
 
+    if(getValue("cbox_reg_lonely_psu") == "1"){
+        echo("options(survey.lonely.psu = \\"adjust\\")\\n\\n");
+    }
+
+    echo("gtsummary::reset_gtsummary_theme()\\n");
+
     function getColumnName(fullName) {
         if (!fullName) return "";
         var lastBracketPos = fullName.lastIndexOf("[[");
@@ -613,8 +622,6 @@ local({
     var dep = getColumnName(dep_raw);
     var indep_names = indeps_raw.map(function(item) { return getColumnName(item); });
     var formula = "`" + dep + "` ~ `" + indep_names.join("` + `") + "`";
-
-    echo("require(survey)\\nrequire(gtsummary)\\n\\n");
 
     var journal = getValue("drp_journal");
     var compact = getValue("cbox_compact");
@@ -650,7 +657,7 @@ local({
         reg_pipeline += "          } else if (x$family$family %in% c(\\\"binomial\\\", \\\"quasibinomial\\\")) {\\n";
         reg_pipeline += "            try(gl$pseudo.r.squared <- survey::psrsq(x), silent = TRUE)\\n";
         reg_pipeline += "          }\\n";
-        reg_pipeline += "          gl\\n";
+        reg_pipeline += "          gl[, intersect(c(\\\"r.squared\\\", \\\"pseudo.r.squared\\\", \\\"AIC\\\", \\\"nobs\\\", \\\"df.residual\\\"), names(gl)), drop = FALSE]\\n";
         reg_pipeline += "        }\\n";
         reg_pipeline += "      )";
     }
@@ -666,6 +673,7 @@ local({
     if (is_split && split_var_raw != "") {
         var split_var = getColumnName(split_var_raw);
         echo("# 1. Fit survey models by group and create stratified table\\n");
+        echo("svy_model <- NULL\\n");
         echo("svy_reg_table <- " + svy_object + " %>%\\n");
         echo("  gtsummary::tbl_strata(\\n");
         echo("    strata = " + split_var + ",\\n");
@@ -781,7 +789,7 @@ local({
     var indep_names = indeps_raw.map(function(item) { return getColumnName(item); });
     var formula = "`" + dep + "` ~ `" + indep_names.join("` + `") + "`";
 
-    echo("require(gtsummary)\\n\\n");
+    echo("gtsummary::reset_gtsummary_theme()\\n");
 
     var journal = getValue("drp_journal");
     var compact = getValue("cbox_compact");
@@ -806,7 +814,19 @@ local({
     // ---> INYECCIÓN: Construir pipeline de tbl_regression como variable JS <---
     var reg_pipeline = "gtsummary::tbl_regression(" + exp_arg + ")";
     if(getValue("cbox_glm_global_p") == "TRUE"){ reg_pipeline += " %>%\\n      gtsummary::add_global_p()"; }
-    if(getValue("cbox_glm_glance") == "TRUE"){ reg_pipeline += " %>%\\n      gtsummary::add_glance_table()"; }
+    if(getValue("cbox_glm_glance") == "TRUE"){
+        reg_pipeline += " %>%\\n      gtsummary::add_glance_table(\\n";
+        reg_pipeline += "        glance_fun = function(x) {\\n";
+        reg_pipeline += "          gl <- broom::glance(x)\\n";
+        reg_pipeline += "          if(x$family$family == \\\"gaussian\\\") {\\n";
+        reg_pipeline += "            gl$r.squared <- 1 - (x$deviance / x$null.deviance)\\n";
+        reg_pipeline += "          } else if (x$family$family %in% c(\\\"binomial\\\", \\\"poisson\\\")) {\\n";
+        reg_pipeline += "            gl$pseudo.r.squared <- 1 - (x$deviance / x$null.deviance)\\n";
+        reg_pipeline += "          }\\n";
+        reg_pipeline += "          gl[, intersect(c(\\\"r.squared\\\", \\\"pseudo.r.squared\\\", \\\"AIC\\\", \\\"nobs\\\", \\\"df.residual\\\"), names(gl)), drop = FALSE]\\n";
+        reg_pipeline += "        }\\n";
+        reg_pipeline += "      )";
+    }
 
     var conversion_suffix = "";
     if(convert_save == "gt") conversion_suffix = " %>%\\n  gtsummary::as_gt()";
@@ -819,6 +839,7 @@ local({
     if (is_split && split_var_raw != "") {
         var split_var = getColumnName(split_var_raw);
         echo("# 1. Fit models by group and create stratified table\\n");
+        echo("std_model <- NULL\\n");
         echo("std_reg_table <- " + df_object + " %>%\\n");
         echo("  gtsummary::tbl_strata(\\n");
         echo("    strata = " + split_var + ",\\n");
@@ -836,6 +857,7 @@ local({
   js_glm_printout <- '
     echo("rk.header(\\"Standard Regression Table (glm & tbl_regression)\\", level=3);\\n");
     echo("print(std_reg_table);\\n");
+    echo("gtsummary::reset_gtsummary_theme()\\n");
 
     if(getValue("sav_glm_model.active") || getValue("sav_glm_table.active")) { echo("rk.print(\\"<hr>\\")\\n"); }
     if(getValue("sav_glm_model.active") && getValue("cbox_glm_split") != "1"){
@@ -896,7 +918,7 @@ local({
     var model = getValue("var_gen_model");
     if(!model) return;
 
-    echo("require(gtsummary)\\n\\n");
+    echo("gtsummary::reset_gtsummary_theme()\\n");
 
     // Reutilizamos la lógica de temas, idiomas y formatos
     var journal = getValue("drp_journal");
@@ -936,7 +958,7 @@ local({
         echo("          try(gl$pseudo.r.squared <- survey::psrsq(x), silent = TRUE)\\n");
         echo("        }\\n");
         echo("      }\\n");
-        echo("      gl\\n");
+        echo("      gl[, intersect(c(\\\"r.squared\\\", \\\"pseudo.r.squared\\\", \\\"AIC\\\", \\\"nobs\\\", \\\"df.residual\\\"), names(gl)), drop = FALSE]\\n");
         echo("    }\\n");
         echo("  )");
     }
@@ -953,6 +975,7 @@ local({
   js_gen_printout <- '
     echo("rk.header(\\"Summary Table for Existing Model (tbl_regression)\\", level=3);\\n");
     echo("print(model_table);\\n");
+    echo("gtsummary::reset_gtsummary_theme()\\n");
 
     if(getValue("sav_gen_table.active")){
        echo("rk.print(\\"<hr>\\")\\n");

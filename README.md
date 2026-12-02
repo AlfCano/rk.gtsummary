@@ -1,6 +1,5 @@
 # rk.gtsummary: Publication-Ready Summary & Regression Tables for RKWard
-
-![Version](https://img.shields.io/badge/Version-0.2.1-blue.svg)
+![Version](https://img.shields.io/badge/Version-0.2.2-blue.svg)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 ![RKWard](https://img.shields.io/badge/Platform-RKWard-green)
 [![R Linter](https://github.com/AlfCano/rk.gtsummary/actions/workflows/lintr.yml/badge.svg)](https://github.com/AlfCano/rk.gtsummary/actions/workflows/lintr.yml)
@@ -11,6 +10,13 @@
 `rk.gtsummary` empowers researchers to generate beautiful, highly customizable, and publication-ready tables directly from the RKWard GUI. Whether you are summarizing simple data frames or running predictive regression models on complex, weighted survey designs (like IPUMS or demographic censuses), this plugin handles the heavy lifting, formatting, and statistical extraction automatically.
 
 ---
+
+## 🚀 What's New in Version 0.2.2
+
+*   **Lonely PSU Handling in Survey Regressions (`svyglm`):** Added an *"Adjust for lonely PSUs"* option (`survey.lonely.psu = "adjust"`, enabled by default) to the Survey Regression module, preventing single-PSU stratum errors when modeling filtered survey subsamples or stratified analyses.
+*   **Cleaner Regression Fit Statistics:** Filtered out population-scale `BIC` and `deviance` values from regression footers to keep tables focused on `R²` / `Pseudo-R²`, `AIC`, `No. Obs.`, and `Residual df`, and extended automatic $R^2$ / McFadden Pseudo-$R^2$ computation to standard `glm` models.
+*   **Session Theme Isolation:** Added automatic `gtsummary::reset_gtsummary_theme()` calls before and after rendering so journal, compact, and language themes do not persist unintentionally across subsequent analyses.
+*   **Stability & UI Fixes:** Resolved a missing-object error when saving models during *Split Analysis*, enforced `survey.design` / `svyrep.design` class filtering directly on survey `varslot` inputs, and fixed conditional save-confirmation messages in summary printouts.
 
 ## 🚀 What's New in Version 0.2.1
 

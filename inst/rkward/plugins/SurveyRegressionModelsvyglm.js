@@ -21,6 +21,12 @@ function calculate(is_preview){
 
     if(!svy_object || !dep_raw || indeps_raw.length === 0) return;
 
+    if(getValue("cbox_reg_lonely_psu") == "1"){
+        echo("options(survey.lonely.psu = \"adjust\")\n\n");
+    }
+
+    echo("gtsummary::reset_gtsummary_theme()\n");
+
     function getColumnName(fullName) {
         if (!fullName) return "";
         var lastBracketPos = fullName.lastIndexOf("[[");
@@ -37,8 +43,6 @@ function calculate(is_preview){
     var dep = getColumnName(dep_raw);
     var indep_names = indeps_raw.map(function(item) { return getColumnName(item); });
     var formula = "`" + dep + "` ~ `" + indep_names.join("` + `") + "`";
-
-    echo("require(survey)\nrequire(gtsummary)\n\n");
 
     var journal = getValue("drp_journal");
     var compact = getValue("cbox_compact");
@@ -74,7 +78,7 @@ function calculate(is_preview){
         reg_pipeline += "          } else if (x$family$family %in% c(\"binomial\", \"quasibinomial\")) {\n";
         reg_pipeline += "            try(gl$pseudo.r.squared <- survey::psrsq(x), silent = TRUE)\n";
         reg_pipeline += "          }\n";
-        reg_pipeline += "          gl\n";
+        reg_pipeline += "          gl[, intersect(c(\"r.squared\", \"pseudo.r.squared\", \"AIC\", \"nobs\", \"df.residual\"), names(gl)), drop = FALSE]\n";
         reg_pipeline += "        }\n";
         reg_pipeline += "      )";
     }
@@ -90,6 +94,7 @@ function calculate(is_preview){
     if (is_split && split_var_raw != "") {
         var split_var = getColumnName(split_var_raw);
         echo("# 1. Fit survey models by group and create stratified table\n");
+        echo("svy_model <- NULL\n");
         echo("svy_reg_table <- " + svy_object + " %>%\n");
         echo("  gtsummary::tbl_strata(\n");
         echo("    strata = " + split_var + ",\n");
